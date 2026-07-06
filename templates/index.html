@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Face Recognition Stream</title>
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --text-color: #f8fafc;
+            --accent-color: #3b82f6;
+            --card-bg: #1e293b;
+            --border-color: #334155;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            padding: 2rem;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 2rem;
+            animation: fadeInDown 0.8s ease-out;
+        }
+
+        h1 {
+            font-size: 2.5rem;
+            font-weight: 700;
+            background: linear-gradient(to right, #60a5fa, #a78bfa);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 0.5rem;
+        }
+
+        p {
+            color: #94a3b8;
+            font-size: 1.1rem;
+        }
+
+        .videos-wrapper {
+            display: flex;
+            flex-direction: column;
+            gap: 2rem;
+            width: 100%;
+            align-items: center;
+        }
+
+        .video-container {
+            background-color: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            padding: 1rem;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5), 0 8px 10px -6px rgba(0, 0, 0, 0.3);
+            width: 100%;
+            max-width: 800px;
+            position: relative;
+            overflow: hidden;
+            animation: fadeIn 1s ease-out;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .video-container::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, var(--accent-color), transparent);
+            animation: scanline 2s linear infinite;
+        }
+        
+        .video-wrapper {
+            position: relative;
+            width: 100%;
+            border-radius: 8px;
+            overflow: hidden;
+            background-color: #000;
+        }
+
+        video.source-feed {
+            width: 100%;
+            height: auto;
+            display: block;
+        }
+        
+        /* The overlay canvas sits directly on top of the video */
+        canvas.overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+
+        .status-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            background-color: rgba(16, 185, 129, 0.1);
+            color: #34d399;
+            padding: 0.5rem 1rem;
+            border-radius: 9999px;
+            font-size: 0.875rem;
+            font-weight: 600;
+            margin-top: 1.5rem;
+            animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            background-color: #10b981;
+            border-radius: 50%;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes fadeInDown {
+            from { opacity: 0; transform: translateY(-20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: .5; }
+        }
+        
+        @keyframes scanline {
+            0% { transform: translateX(-100%); }
+            100% { transform: translateX(100%); }
+        }
+
+        .controls {
+            margin-top: 1.5rem;
+            display: flex;
+            gap: 1rem;
+        }
+
+        button {
+            background-color: var(--accent-color);
+            color: white;
+            border: none;
+            padding: 0.75rem 1.5rem;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.2s, transform 0.1s;
+        }
+
+        button:hover {
+            background-color: #2563eb;
+        }
+
+        button:active {
+            transform: scale(0.97);
+        }
+        
+        button.paused {
+            background-color: #ef4444;
+        }
+        
+        button.paused:hover {
+            background-color: #dc2626;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>Face Recognition System</h1>
+        <p>Real-time detection via WebSocket</p>
+    </header>
+
+    <div class="videos-wrapper">
+        <div class="video-container">
+            <div class="video-title">Processed Feed</div>
+            <img alt="Waiting for stream..." class="video-feed" id="processedImage" style="min-height: 480px; display: flex; align-items: center; justify-content: center; background-color: #000; color: #334155; width: 100%; border-radius: 8px;" />
+            <video class="source-feed" id="localVideo" autoplay playsinline muted style="display: none;"></video>
+        </div>
+    </div>
+
+    <div class="controls">
+        <button id="toggleStreamBtn">Pause Stream</button>
+    </div>
+
+    <div class="status-badge" id="statusBadge">
+        <span class="status-dot" id="statusDot"></span>
+        <span id="statusText">CONNECTING...</span>
+    </div>
+
+    <script>
+        const localVideo = document.getElementById('localVideo');
+        const processedImage = document.getElementById('processedImage');
+        const statusText = document.getElementById('statusText');
+        const statusBadge = document.getElementById('statusBadge');
+        const statusDot = document.getElementById('statusDot');
+        
+        // Hidden canvas to extract frames
+        const captureCanvas = document.createElement('canvas');
+        const captureCtx = captureCanvas.getContext('2d');
+        
+        const toggleStreamBtn = document.getElementById('toggleStreamBtn');
+        
+        let ws;
+        let isPaused = false;
+        
+        toggleStreamBtn.addEventListener('click', () => {
+            isPaused = !isPaused;
+            if (isPaused) {
+                toggleStreamBtn.textContent = 'Resume Stream';
+                toggleStreamBtn.classList.add('paused');
+                statusText.innerText = "STREAM PAUSED";
+                statusBadge.style.color = "#fbbf24";
+                statusBadge.style.backgroundColor = "rgba(251, 191, 36, 0.1)";
+                statusDot.style.backgroundColor = "#fbbf24";
+            } else {
+                toggleStreamBtn.textContent = 'Pause Stream';
+                toggleStreamBtn.classList.remove('paused');
+                statusText.innerText = "LIVE STREAM ACTIVE";
+                statusBadge.style.color = "#34d399";
+                statusBadge.style.backgroundColor = "rgba(16, 185, 129, 0.1)";
+                statusDot.style.backgroundColor = "#10b981";
+            }
+        });
+
+        function connectWebSocket() {
+            const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+            ws = new WebSocket(`${protocol}//${window.location.host}/ws/video`);
+            
+            ws.onopen = () => {
+                if (!isPaused) {
+                    statusText.innerText = "LIVE STREAM ACTIVE";
+                    statusBadge.style.color = "#34d399";
+                    statusBadge.style.backgroundColor = "rgba(16, 185, 129, 0.1)";
+                    statusDot.style.backgroundColor = "#10b981";
+                }
+            };
+
+            ws.onmessage = (event) => {
+                // The server sends back base64 encoded jpeg images
+                processedImage.src = event.data;
+            };
+
+            ws.onclose = () => {
+                statusText.innerText = "DISCONNECTED";
+                statusBadge.style.color = "#ef4444";
+                statusBadge.style.backgroundColor = "rgba(239, 68, 68, 0.1)";
+                statusDot.style.backgroundColor = "#ef4444";
+                
+                // Attempt to reconnect after 2 seconds
+                setTimeout(connectWebSocket, 2000);
+            };
+        }
+
+        // Start capturing webcam
+        navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 } })
+            .then(stream => {
+                localVideo.srcObject = stream;
+                localVideo.play().catch(e => console.error("Play error:", e));
+                connectWebSocket();
+            })
+            .catch(err => {
+                console.error("Error accessing webcam: ", err);
+                statusText.innerText = "CAMERA ACCESS DENIED";
+            });
+
+        localVideo.addEventListener('play', () => {
+            captureCanvas.width = localVideo.videoWidth || 640;
+            captureCanvas.height = localVideo.videoHeight || 480;
+            
+            // Send frames to backend at ~15fps
+            setInterval(() => {
+                if (ws && ws.readyState === WebSocket.OPEN && !isPaused) {
+                    captureCtx.drawImage(localVideo, 0, 0, captureCanvas.width, captureCanvas.height);
+                    // Quality set lower (0.5) to send faster, since it's just for detection
+                    const dataUrl = captureCanvas.toDataURL('image/jpeg', 0.5);
+                    ws.send(dataUrl);
+                }
+            }, 1000 / 15);
+        });
+    </script>
+</body>
+</html>
