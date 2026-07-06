@@ -194,7 +194,7 @@
     <div class="videos-wrapper">
         <div class="video-container">
             <div class="video-title">Processed Feed</div>
-            <img alt="Waiting for stream..." class="video-feed" id="processedImage" style="min-height: 480px; display: flex; align-items: center; justify-content: center; background-color: #000; color: #334155; width: 100%; border-radius: 8px;" />
+            <img alt="Waiting for stream..." class="video-feed" id="processedImage" style="min-height: 480px; display: flex; align-items: center; justify-content: center; background-color: #000; color: #334155; width: 100%; border-radius: 8px;"  src=""/>
             <video class="source-feed" id="localVideo" autoplay playsinline muted style="display: none;"></video>
         </div>
     </div>
@@ -272,8 +272,8 @@
             };
         }
 
-        // Start capturing webcam
-        navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 } })
+        // Start capturing webcam at 1080p
+        navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1920 }, height: { ideal: 1080 } } })
             .then(stream => {
                 localVideo.srcObject = stream;
                 localVideo.play().catch(e => console.error("Play error:", e));
@@ -285,18 +285,18 @@
             });
 
         localVideo.addEventListener('play', () => {
-            captureCanvas.width = localVideo.videoWidth || 640;
-            captureCanvas.height = localVideo.videoHeight || 480;
+            captureCanvas.width = localVideo.videoWidth || 1920;
+            captureCanvas.height = localVideo.videoHeight || 1080;
             
             // Send frames to backend at ~15fps
             setInterval(() => {
                 if (ws && ws.readyState === WebSocket.OPEN && !isPaused) {
                     captureCtx.drawImage(localVideo, 0, 0, captureCanvas.width, captureCanvas.height);
-                    // Quality set lower (0.5) to send faster, since it's just for detection
-                    const dataUrl = captureCanvas.toDataURL('image/jpeg', 0.5);
+                    // High quality JPEG for sharp image
+                    const dataUrl = captureCanvas.toDataURL('image/jpeg', 0.95);
                     ws.send(dataUrl);
                 }
-            }, 1000 / 15);
+            }, 1000 / 60);
         });
     </script>
 </body>

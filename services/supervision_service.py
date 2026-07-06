@@ -1,5 +1,6 @@
 import numpy as np
 import supervision as sv
+import torch
 from ultralytics import YOLO
 
 
@@ -13,7 +14,8 @@ class SupervisionService:
             text_thickness=1,
             text_scale=0.5
         )
-        self.model = YOLO("yolo26n.pt")
+        device = "cuda" if torch.cuda.is_available() else "cpu"
+        self.model = YOLO("yolo26n.pt").to(device)
         self.tracker = sv.ByteTrack()
         # self.trace_annotator = sv.TraceAnnotator()
 
