@@ -273,7 +273,7 @@
         }
 
         // Start capturing webcam at 1080p
-        navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1920 }, height: { ideal: 1080 } } })
+        navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1920 }, height: { ideal: 1088 } } })
             .then(stream => {
                 localVideo.srcObject = stream;
                 localVideo.play().catch(e => console.error("Play error:", e));
@@ -286,17 +286,17 @@
 
         localVideo.addEventListener('play', () => {
             captureCanvas.width = localVideo.videoWidth || 1920;
-            captureCanvas.height = localVideo.videoHeight || 1080;
+            captureCanvas.height = localVideo.videoHeight || 1088;
             
             // Send frames to backend at ~15fps
             setInterval(() => {
                 if (ws && ws.readyState === WebSocket.OPEN && !isPaused) {
                     captureCtx.drawImage(localVideo, 0, 0, captureCanvas.width, captureCanvas.height);
                     // High quality JPEG for sharp image
-                    const dataUrl = captureCanvas.toDataURL('image/jpeg', 0.95);
+                    const dataUrl = captureCanvas.toDataURL('image/jpeg', 0.80);
                     ws.send(dataUrl);
                 }
-            }, 1000 / 60);
+            }, 1000 / 30);
         });
     </script>
 </body>

@@ -4,12 +4,8 @@ from fastapi import FastAPI
 from fastapi.responses import HTMLResponse
 
 from controllers.video_recognition import router as video_router
-from services.supervision_service import SupervisionService
 
 app = FastAPI(title="Face Recognition API")
-
-# Initialize services
-supervision_service = SupervisionService()
 
 # Register the WebSocket route from the controller
 app.include_router(video_router)
